@@ -51,7 +51,7 @@ export function createDiff({ repo }: Repo) {
         file,
         label: staged ? 'Staged' : file.kind === 'untracked' ? 'Untracked' : 'Working tree',
         status: { file, staged },
-        base: !staged && file.kind === 'changed' ? '' : undefined,
+        base: !staged && file.kind !== 'conflict' ? '' : undefined,
       },
       () => git.statusDiff(repo.value!, file, staged),
     )

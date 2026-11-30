@@ -5,6 +5,7 @@ import { git } from '@/lib/git'
 import { useWorkspace } from '@/composables/workspace'
 import { confirmAction } from '@/composables/useDialog'
 import { showToast } from '@/composables/useToast'
+import { usePersisted } from '@/composables/usePersisted'
 import FileIcon from './FileIcon.vue'
 import Icon from './Icon.vue'
 
@@ -88,20 +89,21 @@ const editable = computed(() => {
 const editing = ref<{ text: string; saved: string; original: string; line?: number } | null>(null)
 const editor = ref<{ getDoc: () => string }>()
 const dirty = ref(false)
-/** A diff that can be edited in place opens that way; Done goes back to the plain diff, and it stays there. */
-let fresh = false
+/** A diff that can be edited in place opens that way, unless locked to the plain diff (to stage or discard lines). */
+const locked = usePersisted('diff-locked', false)
 watch(
   () => diff.value && `${diff.value.file.path}|${diff.value.label}`,
-  () => {
-    editing.value = null
-    fresh = true
-  },
+  () => (editing.value = null),
 )
 watch(diff, (d) => {
-  if (!fresh || !d?.result) return
-  fresh = false
-  if (d.base !== undefined) void edit(null, true)
+  if (!locked.value && !editing.value && d?.result && d.base !== undefined) void edit(null, true)
 })
+
+function toggleLock() {
+  locked.value = !!editing.value
+  if (locked.value) editing.value = null
+  else void edit()
+}
 
 /**
  * Edits the file at `line`, or at the first change: here in the diff when it ends at the working tree, otherwise
@@ -213,10 +215,15 @@ function onCopy(e: ClipboardEvent) {
             {{ diff.file.path }}<span v-if="diff.file.oldPath" class="muted"> ← {{ diff.file.oldPath }}</span>
             <span v-if="diff.label" class="label">{{ diff.label }}</span>
           </h2>
-          <template v-if="editing">
-            <button class="primary mini-btn" :disabled="!dirty" title="Save (⌘S)" @click="save">Save</button>
-            <button class="ghost mini-btn" title="Back to the plain diff, to stage or discard lines" @click="editing = null">Done</button>
-          </template>
+          <button v-if="editing" class="primary mini-btn" :disabled="!dirty" title="Save (⌘S)" @click="save">Save</button>
+          <button
+            v-if="editable && diff.base !== undefined"
+            class="ghost icon-btn"
+            :title="editing ? 'Lock, back to the plain diff to stage or discard lines' : 'Unlock to edit (or double-click a line)'"
+            @click="toggleLock"
+          >
+            <Icon :name="editing ? 'unlock' : 'lock'" />
+          </button>
           <button v-else-if="editable" class="ghost icon-btn" title="Edit (or double-click a line)" @click="edit()">
             <Icon name="pencil" />
           </button>
