@@ -97,7 +97,7 @@ function toggle(path: string) {
 }
 
 const isOpen = (hit: SearchHit) => preview.value?.path === hit.path && preview.value.line === hit.line && preview.value.rev === rev.value
-const openHit = (hit: SearchHit) => open(hit.path, 'preview', rev.value, hit.line)
+const openHit = (hit: SearchHit) => open(hit.path, undefined, rev.value, hit.line)
 
 function onKey(e: KeyboardEvent) {
   if (e.key === 'Enter') {
